@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perkongsian Lokasi GPS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px 16px;min-height:100vh;display:grid;place-items:center;background:#f1f6f3;color:#17251f;font-family:system-ui,sans-serif}
+main{width:min(100%,470px);background:#fff;border-radius:22px;padding:26px;box-shadow:0 12px 36px #163b2b18}
+.pin{font-size:30px}h1{font-size:23px;margin:12px 0}p{line-height:1.55;color:#53645b}
+.notice{padding:14px;background:#f0f6f2;border-radius:12px;font-size:13px;line-height:1.5;margin:18px 0}
+button,a{display:block;width:100%;padding:14px;border:0;border-radius:12px;text-align:center;font-weight:650;font-size:15px;text-decoration:none}
+button{background:#176b50;color:white;cursor:pointer}button:disabled{opacity:.55}
+a{background:#e8f2ec;color:#14583e;margin-top:10px}
+#status{font-size:13px;min-height:22px;margin-top:12px;color:#43574b}
+#result{display:none;margin-top:18px}.line{padding:10px 0;border-bottom:1px solid #edf1ed}.small{font-size:12px;color:#718077}
+</style>
+</head>
+<body>
+<main>
+<div class="pin">📍</div>
+<h1>Perkongsian Lokasi GPS</h1>
+<p>Halaman ini membolehkan anda berkongsi lokasi semasa secara sukarela.</p>
+<div class="notice"><b>Sila baca:</b> Jika anda meneruskan, koordinat GPS dan anggaran ketepatannya akan dihantar melalui e-mel kepada pemilik pautan. Pelayar akan meminta kebenaran lokasi terlebih dahulu. Jangan teruskan jika anda tidak bersetuju.</div>
+<button id="share">Saya bersetuju — kongsi lokasi saya</button>
+<div id="status" role="status" aria-live="polite"></div>
+<section id="result">
+ <div class="line"><div class="small">Koordinat GPS</div><b id="coords"></b></div>
+ <div class="line"><div class="small">Ketepatan anggaran</div><b id="accuracy"></b></div>
+ <a id="map" target="_blank" rel="noopener">Buka lokasi di Google Maps</a>
+</section>
+<p class="small">Lokasi hanya dihantar selepas anda menekan butang persetujuan dan membenarkan akses lokasi. Tiada penjejakan latar belakang.</p>
+</main>
+<script>
+const ENDPOINT = https://script.google.com/macros/s/AKfycbyit2UYV7Sj_dNdDtkUCpwufA5M1kSTV4zBmHGziFTjJrjgiMfWeZ0ieTfqrpt9WezBnQ/exec;
+const button = document.getElementById("share");
+const statusEl = document.getElementById("status");
+button.addEventListener("click", () => {
+  if (ENDPOINT.startsWith("PASTE_")) {
+    statusEl.textContent = "Halaman belum disambungkan. Pemilik pautan perlu melengkapkan tetapan pelayan terlebih dahulu.";
+    return;
+  }
+  if (!window.isSecureContext || !navigator.geolocation) {
+    statusEl.textContent = "Perkongsian GPS memerlukan pelayar yang menyokong lokasi dan sambungan HTTPS.";
+    return;
+  }
+  button.disabled = true;
+  statusEl.textContent = "Meminta kebenaran lokasi…";
+  navigator.geolocation.getCurrentPosition(async p => {
+    const data = {
+      latitude: p.coords.latitude,
+      longitude: p.coords.longitude,
+      accuracy: Math.round(p.coords.accuracy),
+      consent: true,
+      mapsUrl: `https://www.google.com/maps?q=${p.coords.latitude},${p.coords.longitude}`
+    };
+    document.getElementById("coords").textContent =
+      `${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}`;
+    document.getElementById("accuracy").textContent = `± ${data.accuracy} meter`;
+    document.getElementById("map").href = data.mapsUrl;
+    document.getElementById("result").style.display = "block";
+    statusEl.textContent = "Menghantar lokasi yang anda setujui…";
+    try {
+      await fetch(ENDPOINT, {
+        method: "POST",
+        mode: "no-cors",
+        headers: {"Content-Type":"text/plain;charset=utf-8"},
+        body: JSON.stringify(data)
+      });
+      statusEl.textContent = "Permintaan penghantaran telah dibuat. Oleh sebab pelayar tidak mendedahkan pengesahan pelayan, penghantaran e-mel tidak dapat disahkan di sini.";
+    } catch (e) {
+      statusEl.textContent = "Penghantaran gagal. Sila cuba lagi atau kongsi pautan Google Maps secara manual.";
+      button.disabled = false;
+    }
+  }, e => {
+    const msg = {1:"Kebenaran lokasi tidak diberikan.",2:"Lokasi tidak dapat dikenal pasti.",3:"Permintaan lokasi tamat masa."};
+    statusEl.textContent = msg[e.code] || "Lokasi tidak dapat diperoleh.";
+    button.disabled = false;
+  }, {enableHighAccuracy:true,timeout:20000,maximumAge:0});
+});
+</script>
+</body>
+</html>
